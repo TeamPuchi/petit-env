@@ -628,6 +628,8 @@ echo "=== 自律行動開始: $CURRENT_DATE (character=$CHARACTER_ID) ===" >> "$
 #     (寝る前に足したくなったときの diary_append。プロンプトで「日記は夜の回で」と言う)
 #   / ひとりごと(murmur。なぎさん 2026-11-18): 短いひとりごとを残す。里親さんがまいぷち。のぷちろぐを開いたときだけ見える
 #     (ぷちたち。には出ない)。140 字・1日 10 回まで(petit-api house_mcp.py)
+#   / 開発担当へのお願い(dev_request・dev_request_list。なぎさん 2026-11-29): 仕組みの要望・不具合・質問を送る・状態を見る
+#     (1日3件まで。petit-api house_mcp.py。届いたら運営の Discord に知らせる)
 ALLOWED_TOOLS=$(cat <<TOOLS
 Read($CHARACTER_DIR/**),
 Write,
@@ -699,6 +701,8 @@ mcp__house__album_keep,
 mcp__house__album_delete,
 mcp__house__album_lock,
 mcp__house__murmur,
+mcp__house__dev_request,
+mcp__house__dev_request_list,
 Skill,
 WebSearch,
 WebFetch
