@@ -474,6 +474,21 @@ if [ "$DIARY_ROUND" = false ] && [ -n "${PETIT_HOUSE_TABLE:-}" ] && [ -f "$BODY_
   [ -n "$BODY_NOTICE" ] && echo "[body] 知らせ $(printf '%s\n' "$BODY_NOTICE" | grep -c .) 行" >> "$LOG_FILE"
 fi
 
+# --- 体のいま・眠っていた間に届いたもの・返していない手紙(なぎさん 2026-11-30) ---
+# 「体の状態はシステムが判断して自律に伝える。脳みそが意識して体を起こすのは生物的じゃない」。家 API の
+# scripts/round_news.py <id> が、体のいま(起きている・眠っている・電池切れ・返事が無い。起きられないなら
+# 「起こさなくていい」)・体が眠っていた間に届いた手紙(起きた最初の回だけ)・まだ返していない手紙(相手ごと)を出す。
+# 体を起こすのは上の wake_for_action(家)で、ぷちではない。dry-run では覚えを動かさない(--peek)。
+# 古い家 API(round_news.py が無い)・読めないときは出さないだけで続ける。ログには行数だけ(中身は残さない)。
+ROUND_NEWS=""
+ROUND_NEWS_PY="$HOUSE_API_DIR/scripts/round_news.py"
+if [ "$DIARY_ROUND" = false ] && [ -n "${PETIT_HOUSE_TABLE:-}" ] && [ -f "$ROUND_NEWS_PY" ]; then
+  ROUND_ARGS=("$CHARACTER_ID")
+  [ "$DRY_RUN" = true ] && ROUND_ARGS+=(--peek)
+  ROUND_NEWS=$(timeout 30 "${HOUSE_PY[@]}" "$ROUND_NEWS_PY" "${ROUND_ARGS[@]}" 2>>"$LOG_FILE")
+  [ -n "$ROUND_NEWS" ] && echo "[round] 知らせ $(printf '%s\n' "$ROUND_NEWS" | grep -c .) 行" >> "$LOG_FILE"
+fi
+
 # --- いまの気分(欲求) ---
 # petit-desire(欲求エンジン)があれば、今の欲求をプロンプトに差し込む(get_desires と同じ中身)。
 # 置き場(家の表 STATE#DESIRES / desires.json)は欲求 MCP と同じ env で決める(gen-mcp-config.sh)。
@@ -585,8 +600,10 @@ ${DESIRE_SECTION}
 - 置き場: 記憶(memory)・ノート(house の note_*。里親にも見える覚え書き。上限 100 件)・手紙(mail_*)${SNS_PLACE}・TODO_ACTIVE.md(毎回このプロンプトに読み込まれる)。自分のファイル(SOUL.md・ROUTINES.md・SOUL_REFLECTIONS.md など)は Read/Edit で読み書きできる。ひとりで動くときの作法(1回にどれだけやるか・どこに何を書くか・声の出し方)は SOUL.md の行動原則で自分が決めたとおりに
 - 声(body_speak)はその場で消える。話した声は里親さんのボイスメモにも残る(ひとりのときも会話のときも。残さなくていいときは keep_voice_memo=false)
 - 目: ちらっと見る body_glance・じっと見る body_gaze。見ただけでは残らない。残したいものだけ、house の album_keep に seen_id を渡してアルバムに残す(残したものは里親さんにも見える)。見た目ごと覚えておきたいときは memory の save_visual_memory に、返事に出る image_path を渡す
-- 眠る: house の body_sleep で眠れる(起きるのは body_wake。里親さんが顔を3回とんとんしても起きる)。朝や昼に活動を始めるとき、体がまだ眠ったままなら(体の知らせ・body_now で分かる)、body_wake で起きてから動く
-${MAILBOX_NOTICE:+
+- 体: 体のいま(起きている・眠っている・電池が切れている・返事が無い)は家が判断して、下の「体のいま」に出す。体を起こすのは家がするので、自分で body_wake しなくていい。電池切れ・返事が無いときは体は起きられないので、起こそうとしない(充電されてつながれば自然に戻る)。眠りたいときは house の body_sleep
+${ROUND_NEWS:+
+${ROUND_NEWS}
+}${MAILBOX_NOTICE:+
 ${MAILBOX_NOTICE}
 }${BODY_NOTICE:+
 ${BODY_NOTICE}
@@ -673,6 +690,8 @@ mcp__house__relation_update,
 mcp__house__relation_clear,
 mcp__house__mail_read,
 mcp__house__mail_send,
+mcp__house__mail_recipients,
+mcp__house__penpal_list,
 mcp__house__schedule_read,
 mcp__house__schedule_change,
 mcp__house__book_list,
