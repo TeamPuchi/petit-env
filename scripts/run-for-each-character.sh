@@ -23,9 +23,37 @@ if [ "${#CHARS[@]}" -eq 0 ] || [ -z "${CHARS[0]}" ]; then
   exit 0
 fi
 
+# --- 眠り(2026-12-08 なぎさん「まあるとぴたが起きないようにしておいて」) ---
+# 運営が眠らせた子(accounts 表の P#<pid>/META の sleeping が true)は、ジョブを問わず何もしない
+# (autonomous・desire・diary・sleep・memory-sleep のすべて。会話は家 API が 423 で断る)。
+# 判定は家 API の scripts/sleep_state.py <id> gate:
+#   0 = 動いてよい → 続ける / 3 = 眠っている → そのキャラは何もせず次へ / それ以外 = 読めない → 普段どおり続ける
+# 読めないときに止める側へ倒さないのは、表に届かないだけで全部のぷちの日記・記憶の整理を落とさないため
+# (眠らせた子は機体の行の locked でも止めてあり、自律行動はおやすみモードの関所でも止まる)。
+# 対象外: 家の表が無い環境(PETIT_HOUSE_TABLE 未設定)・関所の入っていない古い家 API・PETIT_SLEEP_GATE=0。
+# 起こし方は petit-infra の docs/maintenance.md「ぷちを眠らせる・起こす」。
+SLEEP_GATE="$REPOS_DIR/m5-petit-app/scripts/sleep_state.py"
+if [ -x "$REPOS_DIR/m5-petit-app/.venv/bin/python" ]; then
+  GATE_PY=("$REPOS_DIR/m5-petit-app/.venv/bin/python")            # 焼き込み済み
+else
+  GATE_PY=(uv run --directory "$REPOS_DIR/m5-petit-app" python)   # dev
+fi
+
 for c in "${CHARS[@]}"; do
   CHARACTER_ID="$(echo "$c" | xargs)"
   [ -z "$CHARACTER_ID" ] && continue
+
+  if [ -n "${PETIT_HOUSE_TABLE:-}" ] && [ "${PETIT_SLEEP_GATE:-1}" != "0" ] && [ -f "$SLEEP_GATE" ]; then
+    SLEEP_OUT="$(timeout 30 "${GATE_PY[@]}" "$SLEEP_GATE" "$CHARACTER_ID" gate 2>/dev/null)"
+    SLEEP_CODE=$?
+    SLEEP_OUT="$(printf '%s' "$SLEEP_OUT" | tail -n 1)"
+    if [ "$SLEEP_CODE" -eq 3 ]; then
+      echo "[run-for-each-character] 眠っているので ${JOB} をしない (character=$CHARACTER_ID $SLEEP_OUT)" >&2
+      continue
+    elif [ "$SLEEP_CODE" -ne 0 ]; then
+      echo "[run-for-each-character] 眠りの印を読めないので普段どおり続ける (character=$CHARACTER_ID exit=$SLEEP_CODE $SLEEP_OUT)" >&2
+    fi
+  fi
 
   case "$JOB" in
     autonomous)
